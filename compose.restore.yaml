@@ -1,0 +1,10 @@
+services:
+  mysql:
+    image: resume-migration/mysql:20261124
+    pull_policy: never
+  redis-stack:
+    image: resume-migration/redis-stack:20261124
+    pull_policy: never
+  minio:
+    image: resume-migration/minio:20261124
+    pull_policy: never

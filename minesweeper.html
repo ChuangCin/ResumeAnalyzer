@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>扫雷 Minesweeper</title>
+<style>
+  :root {
+    --bg: #e0e0e0;
+    --cell-bg: #c0c0c0;
+    --cell-revealed: #d0d0d0;
+    --border-light: #ffffff;
+    --border-dark: #808080;
+    --border-darker: #555;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    background: #2c3e50;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    user-select: none;
+  }
+
+  .game-container {
+    background: var(--bg);
+    padding: 16px;
+    border-radius: 6px;
+    box-shadow:
+      inset 2px 2px 0 #fff,
+      inset -2px -2px 0 #555,
+      4px 4px 20px rgba(0,0,0,0.4);
+  }
+
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    background: #bbb;
+    border: inset 3px solid #888;
+    gap: 10px;
+  }
+
+  .counter {
+    background: #1a1a1a;
+    color: #ff3333;
+    font-family: 'Courier New', monospace;
+    font-size: 28px;
+    font-weight: bold;
+    padding: 4px 8px;
+    min-width: 64px;
+    text-align: center;
+    border: inset 2px solid #555;
+    letter-spacing: 2px;
+  }
+
+  .face-btn {
+    width: 42px;
+    height: 42px;
+    font-size: 24px;
+    line-height: 1;
+    border: outset 3px solid #ddd;
+    background: var(--cell-bg);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .face-btn:active {
+    border-style: inset;
+  }
+
+  .board {
+    display: inline-grid;
+    border: outset 4px solid #ddd;
+    line-height: 0;
+  }
+
+  .cell {
+    width: 28px;
+    height: 28px;
+    background: var(--cell-bg);
+    border: outset 3px solid #ddd;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: bold;
+    line-height: 1;
+    transition: background 0.05s;
+  }
+
+  .cell:hover:not(.revealed) {
+    background: #d4d4d4;
+  }
+
+  .cell.revealed {
+    background: var(--cell-revealed);
+    border: solid 1px #999;
+  }
+
+  .cell.flagged::after {
+    content: '🚩';
+    font-size: 16px;
+  }
+
+  .cell.question::after {
+    content: '?';
+    font-size: 16px;
+    color: #333;
+  }
+
+  .cell.mine-exploded {
+    background: #ff4444 !important;
+    border: solid 1px #900;
+  }
+
+  .cell.mine-revealed {
+    background: var(--cell-revealed);
+    border: solid 1px #999;
+  }
+
+  .cell.mine-revealed::after {
+    content: '💣';
+    font-size: 16px;
+  }
+
+  .cell.mine-exploded::after {
+    content: '💣';
+    font-size: 16px;
+  }
+
+  .cell.wrong-flag::after {
+    content: '💣';
+    font-size: 10px;
+    position: relative;
+  }
+
+  .cell.wrong-flag::before {
+    content: '✕';
+    color: red;
+    font-size: 20px;
+    position: absolute;
+    font-weight: bold;
+  }
+
+  /* Number colors */
+  .n1  { color: #0000ff; }
+  .n2  { color: #008000; }
+  .n3  { color: #ff0000; }
+  .n4  { color: #000080; }
+  .n5  { color: #800000; }
+  .n6  { color: #008080; }
+  .n7  { color: #000000; }
+  .n8  { color: #666666; }
+
+  .controls {
+    margin-top: 12px;
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .difficulty-btn {
+    padding: 6px 16px;
+    font-size: 13px;
+    border: outset 2px solid #ddd;
+    background: var(--cell-bg);
+    cursor: pointer;
+    font-weight: 500;
+    border-radius: 2px;
+  }
+
+  .difficulty-btn:active, .difficulty-btn.active {
+    border-style: inset;
+    background: #aaa;
+  }
+
+  .custom-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-top: 8px;
+    justify-content: center;
+    font-size: 13px;
+  }
+
+  .custom-row input {
+    width: 56px;
+    padding: 4px;
+    text-align: center;
+    font-size: 13px;
+    border: inset 2px solid #888;
+    background: #fff;
+  }
+</style>
+</head>
+<body>
+
+<div class="game-container">
+  <!-- 头部：雷数 / 笑脸 / 计时 -->
+  <div class="header">
+    <div class="counter" id="mineCounter">000</div>
+    <button class="face-btn" id="faceBtn" title="新游戏">🙂</button>
+    <div class="counter" id="timer">000</div>
+  </div>
+
+  <!-- 棋盘 -->
+  <div class="board" id="board"></div>
+
+  <!-- 难度选择 -->
+  <div class="controls" id="controls">
+    <button class="difficulty-btn active" data-level="beginner">初级 9×9</button>
+    <button class="difficulty-btn" data-level="intermediate">中级 16×16</button>
+    <button class="difficulty-btn" data-level="expert">高级 30×16</button>
+  </div>
+
+  <div class="custom-row">
+    <label>自定义：</label>
+    <input type="number" id="customW" placeholder="宽" min="5" max="50" value="9">
+    <span>×</span>
+    <input type="number" id="customH" placeholder="高" min="5" max="40" value="9">
+    <span>雷</span>
+    <input type="number" id="customM" placeholder="雷" min="1" max="999" value="10">
+    <button class="difficulty-btn" id="customBtn">开始</button>
+  </div>
+</div>
+
+<script>
+const DIFFICULTY = {
+  beginner:  { w: 9,  h: 9,  mines: 10 },
+  intermediate: { w: 16, h: 16, mines: 40 },
+  expert:    { w: 30, h: 16, mines: 99 },
+};
+
+let config = { ...DIFFICULTY.beginner };
+
+// 游戏状态
+let grid = [];           // grid[r][c] = { mine, revealed, flagged, question, adjacentMines }
+let gameOver = false;
+let gameWon = false;
+let firstClick = true;
+let minesRemaining = 0;
+let flaggedCount = 0;
+let timerSec = 0;
+let timerInterval = null;
+let cellsRemaining = 0;
+
+// DOM
+const boardEl = document.getElementById('board');
+const mineCounterEl = document.getElementById('mineCounter');
+const timerEl = document.getElementById('timer');
+const faceBtn = document.getElementById('faceBtn');
+
+// ---------- 工具函数 ----------
+function formatNum(n) {
+  if (n < 0) return '-' + String(Math.abs(n)).padStart(2, '0').slice(0, 2);
+  return String(n).padStart(3, '0').slice(0, 3);
+}
+
+function updateMineCounter() {
+  mineCounterEl.textContent = formatNum(config.mines - flaggedCount);
+}
+
+function updateTimer() {
+  timerEl.textContent = formatNum(Math.min(timerSec, 999));
+}
+
+function startTimer() {
+  timerSec = 0;
+  updateTimer();
+  clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    timerSec++;
+    updateTimer();
+    if (timerSec >= 999) clearInterval(timerInterval);
+  }, 1000);
+}
+
+function stopTimer() {
+  clearInterval(timerInterval);
+  timerInterval = null;
+}
+
+// ---------- 创建/重置 ----------
+function initGrid() {
+  grid = Array.from({ length: config.h }, (_, r) =>
+    Array.from({ length: config.w }, (_, c) => ({
+      mine: false,
+      revealed: false,
+      flagged: false,
+      question: false,
+      adjacentMines: 0,
+      r, c,
+    }))
+  );
+  gameOver = false;
+  gameWon = false;
+  firstClick = true;
+  flaggedCount = 0;
+  minesRemaining = config.mines;
+  cellsRemaining = config.w * config.h - config.mines;
+  stopTimer();
+  timerSec = 0;
+  updateTimer();
+  updateMineCounter();
+  faceBtn.textContent = '🙂';
+}
+
+function placeMines(safeR, safeC) {
+  // 安全区（首次点击及其周围 3×3）不埋雷
+  const safe = new Set();
+  for (let dr = -1; dr <= 1; dr++) {
+    for (let dc = -1; dc <= 1; dc++) {
+      const nr = safeR + dr, nc = safeC + dc;
+      if (nr >= 0 && nr < config.h && nc >= 0 && nc < config.w) {
+        safe.add(nr * config.w + nc);
+      }
+    }
+  }
+
+  // 候选位置（排除安全区）
+  const candidates = [];
+  for (let r = 0; r < config.h; r++) {
+    for (let c = 0; c < config.w; c++) {
+      if (!safe.has(r * config.w + c)) candidates.push({ r, c });
+    }
+  }
+
+  // 随机抽 config.mines 个
+  for (let i = candidates.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+  }
+
+  for (let i = 0; i < Math.min(config.mines, candidates.length); i++) {
+    const { r, c } = candidates[i];
+    grid[r][c].mine = true;
+  }
+
+  // 计算相邻雷数
+  for (let r = 0; r < config.h; r++) {
+    for (let c = 0; c < config.w; c++) {
+      if (grid[r][c].mine) continue;
+      grid[r][c].adjacentMines = countAdjacentMines(r, c);
+    }
+  }
+}
+
+function countAdjacentMines(r, c) {
+  let count = 0;
+  for (let dr = -1; dr <= 1; dr++) {
+    for (let dc = -1; dc <= 1; dc++) {
+      if (dr === 0 && dc === 0) continue;
+      const nr = r + dr, nc = c + dc;
+      if (nr >= 0 && nr < config.h && nc >= 0 && nc < config.w && grid[nr][nc].mine) {
+        count++;
+      }
+    }
+  }
+  return count;
+}
+
+// ---------- 渲染 ----------
+function renderBoard() {
+  boardEl.style.gridTemplateColumns = `repeat(${config.w}, 28px)`;
+  boardEl.innerHTML = '';
+
+  for (let r = 0; r < config.h; r++) {
+    for (let c = 0; c < config.w; c++) {
+      const cell = grid[r][c];
+      const el = document.createElement('div');
+      el.className = 'cell';
+      el.dataset.r = r;
+      el.dataset.c = c;
+
+      if (cell.revealed) {
+        el.classList.add('revealed');
+        if (cell.mine) {
+          el.classList.add('mine-exploded');
+        } else if (cell.adjacentMines > 0) {
+          el.classList.add('n' + cell.adjacentMines);
+          el.textContent = cell.adjacentMines;
+        }
+      } else if (cell.flagged) {
+        el.classList.add('flagged');
+      } else if (cell.question) {
+        el.classList.add('question');
+      }
+
+      el.addEventListener('click', (e) => onLeftClick(r, c, e));
+      el.addEventListener('contextmenu', (e) => { e.preventDefault(); onRightClick(r, c); });
+      // 双击/中键：chord
+      el.addEventListener('mousedown', (e) => {
+        if (e.button === 1) { e.preventDefault(); onChord(r, c); }
+      });
+
+      boardEl.appendChild(el);
+    }
+  }
+}
+
+function updateCell(r, c) {
+  const el = boardEl.children[r * config.w + c];
+  if (!el) return;
+  const cell = grid[r][c];
+  el.className = 'cell';
+
+  if (cell.revealed) {
+    el.classList.add('revealed');
+    el.textContent = '';
+    if (cell.mine) {
+      el.classList.add('mine-exploded');
+    } else if (cell.adjacentMines > 0) {
+      el.classList.add('n' + cell.adjacentMines);
+      el.textContent = cell.adjacentMines;
+    }
+  } else if (cell.flagged) {
+    el.classList.add('flagged');
+  } else if (cell.question) {
+    el.classList.add('question');
+  }
+}
+
+// ---------- 游戏逻辑 ----------
+function onLeftClick(r, c, event) {
+  if (gameOver || gameWon) return;
+  const cell = grid[r][c];
+  if (cell.revealed || cell.flagged) return;
+
+  if (firstClick) {
+    firstClick = false;
+    placeMines(r, c);
+    startTimer();
+  }
+
+  reveal(r, c);
+  renderBoard();
+
+  if (checkWin()) {
+    winGame();
+  }
+}
+
+function onRightClick(r, c) {
+  if (gameOver || gameWon) return;
+  const cell = grid[r][c];
+  if (cell.revealed) return;
+
+  // 循环：无标记 → 🚩 → ? → 无标记
+  if (!cell.flagged && !cell.question) {
+    cell.flagged = true;
+    cell.question = false;
+    flaggedCount++;
+  } else if (cell.flagged) {
+    cell.flagged = false;
+    cell.question = true;
+    flaggedCount--;
+  } else {
+    cell.question = false;
+  }
+
+  updateMineCounter();
+  updateCell(r, c);
+}
+
+function onChord(r, c) {
+  if (gameOver || gameWon) return;
+  const cell = grid[r][c];
+  if (!cell.revealed || cell.adjacentMines === 0) return;
+
+  // 数周围旗子
+  let flags = 0;
+  for (let dr = -1; dr <= 1; dr++) {
+    for (let dc = -1; dc <= 1; dc++) {
+      if (dr === 0 && dc === 0) continue;
+      const nr = r + dr, nc = c + dc;
+      if (nr >= 0 && nr < config.h && nc >= 0 && nc < config.w && grid[nr][nc].flagged) {
+        flags++;
+      }
+    }
+  }
+
+  if (flags !== cell.adjacentMines) return;
+
+  // 翻开周围未翻开、未插旗的格子
+  for (let dr = -1; dr <= 1; dr++) {
+    for (let dc = -1; dc <= 1; dc++) {
+      if (dr === 0 && dc === 0) continue;
+      const nr = r + dr, nc = c + dc;
+      if (nr < 0 || nr >= config.h || nc < 0 || nc >= config.w) continue;
+      const neighbor = grid[nr][nc];
+      if (!neighbor.revealed && !neighbor.flagged) {
+        reveal(nr, nc);
+      }
+    }
+  }
+
+  if (checkWin()) winGame();
+  renderBoard();
+}
+
+function reveal(r, c) {
+  const cell = grid[r][c];
+  if (cell.revealed || cell.flagged) return;
+
+  cell.revealed = true;
+  cell.question = false;
+  cellsRemaining--;
+
+  if (cell.mine) {
+    // 踩雷
+    gameOver = true;
+    stopTimer();
+    faceBtn.textContent = '😵';
+    revealAllMines(r, c);
+    renderBoard();
+    return;
+  }
+
+  // 空格子自动展开
+  if (cell.adjacentMines === 0) {
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (dr === 0 && dc === 0) continue;
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < config.h && nc >= 0 && nc < config.w) {
+          reveal(nr, nc);
+        }
+      }
+    }
+  }
+}
+
+function revealAllMines(explodedR, explodedC) {
+  for (let r = 0; r < config.h; r++) {
+    for (let c = 0; c < config.w; c++) {
+      const cell = grid[r][c];
+      if (cell.mine && !cell.revealed && !cell.flagged) {
+        cell.revealed = true;
+        cell.question = false;
+      }
+    }
+  }
+  // 标记错误插旗
+  for (let r = 0; r < config.h; r++) {
+    for (let c = 0; c < config.w; c++) {
+      const cell = grid[r][c];
+      if (cell.flagged && !cell.mine) {
+        cell.revealed = true;
+        cell.flagged = false;
+        cell.question = false;
+        // wrong flag 样式在 render 时处理
+      }
+    }
+  }
+}
+
+function checkWin() {
+  // 所有非雷格都已翻开
+  if (cellsRemaining <= 0) {
+    // 额外检查：没有任何雷被翻开
+    for (let r = 0; r < config.h; r++) {
+      for (let c = 0; c < config.w; c++) {
+        if (grid[r][c].mine && grid[r][c].revealed) return false;
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
+function winGame() {
+  gameWon = true;
+  stopTimer();
+  faceBtn.textContent = '😎';
+  // 自动标所有雷
+  for (let r = 0; r < config.h; r++) {
+    for (let c = 0; c < config.w; c++) {
+      if (grid[r][c].mine && !grid[r][c].flagged) {
+        grid[r][c].flagged = true;
+        flaggedCount++;
+      }
+    }
+  }
+  updateMineCounter();
+  renderBoard();
+}
+
+function newGame() {
+  initGrid();
+  renderBoard();
+}
+
+// ---------- 事件绑定 ----------
+faceBtn.addEventListener('click', newGame);
+
+document.querySelectorAll('.difficulty-btn[data-level]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.difficulty-btn[data-level]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const level = btn.dataset.level;
+    config = { ...DIFFICULTY[level] };
+    // 同步自定义输入框
+    document.getElementById('customW').value = config.w;
+    document.getElementById('customH').value = config.h;
+    document.getElementById('customM').value = config.mines;
+    newGame();
+  });
+});
+
+document.getElementById('customBtn').addEventListener('click', () => {
+  const w = Math.max(5, Math.min(50, parseInt(document.getElementById('customW').value) || 9));
+  const h = Math.max(5, Math.min(40, parseInt(document.getElementById('customH').value) || 9));
+  const maxMines = w * h - 9; // 留出首次点击安全区
+  const m = Math.max(1, Math.min(maxMines, parseInt(document.getElementById('customM').value) || 10));
+
+  document.getElementById('customW').value = w;
+  document.getElementById('customH').value = h;
+  document.getElementById('customM').value = m;
+
+  config = { w, h, mines: m };
+  document.querySelectorAll('.difficulty-btn[data-level]').forEach(b => b.classList.remove('active'));
+  newGame();
+});
+
+// 键盘快捷键
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'r' || e.key === 'R') newGame();
+});
+
+// ---------- 启动 ----------
+newGame();
+</script>
+</body>
+</html>

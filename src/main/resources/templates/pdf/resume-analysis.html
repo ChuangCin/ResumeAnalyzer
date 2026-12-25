@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8" />
+  <title>简历分析报告</title>
+  <style>
+    @page { size: A4; margin: 24pt 28pt; }
+    body { font-family: "ZhuqueFangsong", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; color: #0f172a; }
+    .muted { color: #64748b; font-size: 10pt; }
+    h1 { margin: 0 0 10pt; font-size: 18pt; color: #0f766e; }
+    h2 { margin: 14pt 0 8pt; font-size: 13pt; color: #334155; }
+    .card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10pt; padding: 10pt 12pt; }
+    .score { font-size: 16pt; font-weight: 700; color: #0f766e; margin: 8pt 0; }
+    .tags span { display: inline-block; margin: 0 6pt 6pt 0; padding: 3pt 8pt; font-size: 9.5pt; border-radius: 999pt; background: #dcfce7; color: #166534; }
+    table { width: 100%; border-collapse: collapse; font-size: 10.5pt; }
+    th { text-align: left; background: #f1f5f9; padding: 6pt 8pt; border-bottom: 1px solid #e2e8f0; }
+    td { padding: 6pt 8pt; border-bottom: 1px solid #eef2f7; }
+    .suggest { border-left: 3pt solid #cbd5e1; padding: 8pt 10pt; border-radius: 8pt; background: #fff; border: 1px solid #eef2f7; margin-bottom: 8pt; }
+    .suggest.high { border-left-color: #dc2626; background: #fef2f2; border-color: #fecaca; }
+    .suggest.mid { border-left-color: #eab308; background: #fffbeb; border-color: #fde68a; }
+    .suggest.low { border-left-color: #3b82f6; background: #eff6ff; border-color: #bfdbfe; }
+    .suggest .title { font-weight: 700; margin: 0 0 4pt; }
+    .suggest .content { margin: 0; white-space: pre-wrap; line-height: 1.55; color: #475569; }
+  </style>
+</head>
+<body>
+  <h1>简历分析报告</h1>
+  <div class="muted">
+    文件名：<span th:text="${fileName}">resume.pdf</span>
+    &nbsp;&nbsp;|&nbsp;&nbsp;
+    分析时间：<span th:text="${createTime}">--</span>
+  </div>
+
+  <h2>一、核心评价</h2>
+  <div class="card">
+    <div th:text="${summary}">--</div>
+    <div class="score">综合得分：<span th:text="${score}">0</span>/100</div>
+  </div>
+
+  <h2>二、优势亮点</h2>
+  <div class="tags">
+    <span th:each="t : ${advantages}" th:text="${t}">亮点</span>
+    <span th:if="${#lists.isEmpty(advantages)}" style="background:#f1f5f9;color:#64748b;">—</span>
+  </div>
+
+  <h2>三、多维评分</h2>
+  <div th:if="${radarImageDataUrl}" style="margin: 8pt 0 10pt;">
+    <img th:src="${radarImageDataUrl}" alt="雷达图" style="max-width:100%;height:auto;border:1px solid #eef2f7;border-radius:10pt;" />
+  </div>
+  <table>
+    <thead>
+      <tr><th>维度</th><th>得分</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>项目经验</td><td><span th:text="${experienceScore}">0</span>/40</td></tr>
+      <tr><td>技能匹配</td><td><span th:text="${skillScore}">0</span>/20</td></tr>
+      <tr><td>内容完整性</td><td><span th:text="${completenessScore}">0</span>/15</td></tr>
+      <tr><td>结构清晰度</td><td><span th:text="${structureScore}">0</span>/15</td></tr>
+      <tr><td>表达专业性</td><td><span th:text="${expressionScore}">0</span>/10</td></tr>
+    </tbody>
+  </table>
+
+  <h2>四、改进建议</h2>
+  <div th:if="${#lists.isEmpty(suggestions)}" class="muted">—</div>
+  <div th:each="s : ${suggestions}"
+       class="suggest"
+       th:classappend="${s.priority}=='high' ? ' high' : (${s.priority}=='medium' ? ' mid' : ' low')">
+    <p class="title">
+      <span th:utext="${s.category}">类别</span>
+      <span th:if="${s.title}"> - </span>
+      <span th:utext="${s.title}">标题</span>
+    </p>
+    <p class="content" th:utext="${s.content}">内容</p>
+  </div>
+</body>
+</html>
+
